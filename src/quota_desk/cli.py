@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import sys
-
 from datetime import date
 
 from .store import Store
@@ -49,27 +48,40 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     store = Store(args.db)
 
-    if args.command == "init":
-        print(f"initialized {args.db}")
-    elif args.command == "provider" and args.provider_command == "add":
-        store.add_provider(args.slug, args.name, args.url)
-        print(f"provider {args.slug} ready")
-    elif args.command == "checkin":
-        ok = store.record_checkin(args.slug, args.amount, args.balance)
-        print("recorded" if ok else "already checked in today")
-    elif args.command == "grant" and args.grant_command == "add":
-        grant_id = store.add_grant(args.slug, args.amount, args.expires, args.note)
-        print(f"grant {grant_id} added for {args.slug}, expires {args.expires.isoformat()}")
-    elif args.command == "status":
-        for s in store.status():
-            balance = f"{s.balance:.2f}" if s.balance is not None else "-"
-            print(f"{s.slug:<16} balance={balance:<10} streak={s.streak}d last={s.last_checkin or '-'}")
-        for g in store.expiring_grants():
-            note = f" note={g.note}" if g.note else ""
-            print(
-                f"expiring: {g.provider_slug:<16} amount={g.amount:.2f} "
-                f"expires={g.expires_at} ({g.days_left}d left){note}"
-            )
+    try:
+        if args.command == "init":
+            print(f"initialized {args.db}")
+        elif args.command == "provider" and args.provider_command == "add":
+            store.add_provider(args.slug, args.name, args.url)
+            print(f"provider {args.slug} ready")
+        elif args.command == "checkin":
+            ok = store.record_checkin(args.slug, args.amount, args.balance)
+            print("recorded" if ok else "already checked in today")
+        elif args.command == "grant" and args.grant_command == "add":
+            grant_id = store.add_grant(args.slug, args.amount, args.expires, args.note)
+            print(f"grant {grant_id} added for {args.slug}, expires {args.expires.isoformat()}")
+        elif args.command == "status":
+            for s in store.status():
+                balance = f"{s.balance:.2f}" if s.balance is not None else "-"
+                print(
+                    f"{s.slug:<16} balance={balance:<10} streak={s.streak}d"
+                    f" last={s.last_checkin or '-'}"
+                )
+            for g in store.expiring_grants():
+                note = f" note={g.note}" if g.note else ""
+                print(
+                    f"expiring: {g.provider_slug:<16} amount={g.amount:.2f} "
+                    f"expires={g.expires_at} ({g.days_left}d left){note}"
+                )
+            for g in store.expired_grants():
+                note = f" note={g.note}" if g.note else ""
+                print(
+                    f"expired: {g.provider_slug:<16} amount={g.amount:.2f} "
+                    f"expired={g.expires_at}{note}"
+                )
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     return 0
 
 

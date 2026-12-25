@@ -35,3 +35,57 @@ def test_grant_add_rejects_bad_date(tmp_path):
     db = tmp_path / "cli.db"
     with pytest.raises(SystemExit):
         main(["--db", str(db), "grant", "add", "demo", "--amount", "5", "--expires", "nope"])
+
+
+def test_status_shows_expired_grants(tmp_path, capsys):
+    db = tmp_path / "cli.db"
+    store = Store(db)
+    store.add_provider("demo", "Demo")
+    yesterday = date.today() - timedelta(days=1)
+    store.add_grant("demo", 7, yesterday, note="old", granted_at=yesterday)
+
+    assert main(["--db", str(db), "status"]) == 0
+    out = capsys.readouterr().out
+    assert f"expired: demo" in out
+    assert f"expired={yesterday.isoformat()}" in out
+    assert "note=old" in out
+    assert "expiring:" not in out
+    # Still in the database.
+    assert len(store.expired_grants()) == 1
+
+
+def test_grant_add_unknown_provider_fails_cleanly(tmp_path, capsys):
+    db = tmp_path / "cli.db"
+    code = main(
+        ["--db", str(db), "grant", "add", "ghost", "--amount", "5", "--expires", "2030-01-01"]
+    )
+    assert code == 1
+    assert "unknown provider: ghost" in capsys.readouterr().err
+
+
+def test_checkin_unknown_provider_fails_cleanly(tmp_path, capsys):
+    db = tmp_path / "cli.db"
+    code = main(["--db", str(db), "checkin", "ghost", "--amount", "5"])
+    assert code == 1
+    assert "unknown provider: ghost" in capsys.readouterr().err
+
+
+def test_grant_add_rejects_non_positive_amount(tmp_path, capsys):
+    db = tmp_path / "cli.db"
+    Store(db).add_provider("demo", "Demo")
+    code = main(
+        ["--db", str(db), "grant", "add", "demo", "--amount", "0", "--expires", "2030-01-01"]
+    )
+    assert code == 1
+    assert "amount must be positive" in capsys.readouterr().err
+
+
+def test_grant_add_rejects_past_expiry(tmp_path, capsys):
+    db = tmp_path / "cli.db"
+    Store(db).add_provider("demo", "Demo")
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    code = main(
+        ["--db", str(db), "grant", "add", "demo", "--amount", "5", "--expires", yesterday]
+    )
+    assert code == 1
+    assert "earlier than granted_at" in capsys.readouterr().err
