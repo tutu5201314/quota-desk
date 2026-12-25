@@ -22,7 +22,17 @@ CREATE TABLE IF NOT EXISTS checkins (
     balance_after REAL,
     UNIQUE(provider_slug, day)
 );
+CREATE TABLE IF NOT EXISTS grants (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    provider_slug TEXT NOT NULL REFERENCES providers(slug),
+    amount REAL NOT NULL,
+    granted_at TEXT NOT NULL DEFAULT (date('now')),
+    expires_at TEXT NOT NULL,
+    note TEXT
+);
 """
+
+EXPIRING_SOON_DAYS = 7
 
 
 @dataclass
@@ -32,6 +42,16 @@ class ProviderStatus:
     balance: float | None
     streak: int
     last_checkin: str | None
+
+
+@dataclass
+class ExpiringGrant:
+    id: int
+    provider_slug: str
+    amount: float
+    expires_at: str
+    note: str | None
+    days_left: int
 
 
 class Store:
@@ -78,6 +98,48 @@ class Store:
             count += 1
             cursor -= timedelta(days=1)
         return count
+
+    def add_grant(
+        self,
+        slug: str,
+        amount: float,
+        expires_at: date,
+        note: str | None = None,
+        granted_at: date | None = None,
+    ) -> int:
+        """Record a time-limited credit grant. Returns the new grant id."""
+        granted_at = granted_at or date.today()
+        cur = self.conn.execute(
+            "INSERT INTO grants(provider_slug, amount, granted_at, expires_at, note)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (slug, amount, granted_at.isoformat(), expires_at.isoformat(), note),
+        )
+        self.conn.commit()
+        return cur.lastrowid
+
+    def expiring_grants(
+        self, days: int = EXPIRING_SOON_DAYS, today: date | None = None
+    ) -> list[ExpiringGrant]:
+        """Grants that expire within the next `days` days (including today)."""
+        today = today or date.today()
+        cutoff = today + timedelta(days=days)
+        rows = self.conn.execute(
+            "SELECT id, provider_slug, amount, expires_at, note FROM grants"
+            " WHERE expires_at >= ? AND expires_at <= ?"
+            " ORDER BY expires_at, id",
+            (today.isoformat(), cutoff.isoformat()),
+        ).fetchall()
+        return [
+            ExpiringGrant(
+                id=r["id"],
+                provider_slug=r["provider_slug"],
+                amount=r["amount"],
+                expires_at=r["expires_at"],
+                note=r["note"],
+                days_left=(date.fromisoformat(r["expires_at"]) - today).days,
+            )
+            for r in rows
+        ]
 
     def status(self) -> list[ProviderStatus]:
         out: list[ProviderStatus] = []

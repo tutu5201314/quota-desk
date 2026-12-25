@@ -5,7 +5,16 @@ from __future__ import annotations
 import argparse
 import sys
 
+from datetime import date
+
 from .store import Store
+
+
+def _parse_date(value: str) -> date:
+    try:
+        return date.fromisoformat(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid date {value!r}, expected YYYY-MM-DD") from exc
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -27,7 +36,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--amount", type=float, default=0)
     p.add_argument("--balance", type=float)
 
-    sub.add_parser("status", help="show balances and streaks")
+    p_grant = sub.add_parser("grant", help="manage credit grants")
+    grant_sub = p_grant.add_subparsers(dest="grant_command", required=True)
+    p = grant_sub.add_parser("add")
+    p.add_argument("slug")
+    p.add_argument("--amount", type=float, required=True)
+    p.add_argument("--expires", type=_parse_date, required=True)
+    p.add_argument("--note")
+
+    sub.add_parser("status", help="show balances, streaks and expiring grants")
 
     args = parser.parse_args(argv)
     store = Store(args.db)
@@ -40,10 +57,19 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "checkin":
         ok = store.record_checkin(args.slug, args.amount, args.balance)
         print("recorded" if ok else "already checked in today")
+    elif args.command == "grant" and args.grant_command == "add":
+        grant_id = store.add_grant(args.slug, args.amount, args.expires, args.note)
+        print(f"grant {grant_id} added for {args.slug}, expires {args.expires.isoformat()}")
     elif args.command == "status":
         for s in store.status():
             balance = f"{s.balance:.2f}" if s.balance is not None else "-"
             print(f"{s.slug:<16} balance={balance:<10} streak={s.streak}d last={s.last_checkin or '-'}")
+        for g in store.expiring_grants():
+            note = f" note={g.note}" if g.note else ""
+            print(
+                f"expiring: {g.provider_slug:<16} amount={g.amount:.2f} "
+                f"expires={g.expires_at} ({g.days_left}d left){note}"
+            )
     return 0
 
 
