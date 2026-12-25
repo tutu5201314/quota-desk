@@ -1,0 +1,31 @@
+tests/test_cli.py
+  s_3d80bc9adb5504::t_d9baae3658e9c5 38-91
+tests/test_store.py
+  s_3d80bc9adb5504::t_ab0aa4e0cdcfe9 3-4
+  s_3d80bc9adb5504::t_223cc9a4e3e5de 79-125
+  s_3d80bc9adb5504::t_d667be165eb1b9 72
+  s_3d80bc9adb5504::t_fdfa0821ce6d81 46-50,59-61,71,78
+src/quota_desk/cli.py
+  s_3d80bc9adb5504::t_bae4891719208d 51-84
+src/quota_desk/store.py
+  s_3d80bc9adb5504::t_88f2725ced8944 61-62
+  s_3d80bc9adb5504::t_756de9c3e3639c 81-88
+  s_3d80bc9adb5504::t_becf45c21376f7 116-117,119-131,135-136,142,156-166
+  s_3d80bc9adb5504::t_769607d9c4c5eb 167
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8ae2b4fe8d54a84c732d1e223dbaed89d66b7088",
+  "prompts": {},
+  "sessions": {
+    "s_3d80bc9adb5504": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6419be18-6497-4ec3-b7cc-a30e131dd937",
+        "model": "agentrouter-ds/deepseek-v4.1-flash"
+      },
+      "human_author": "王宏图 <wanghongtu0827@gmail.com>"
+    }
+  }
+}
