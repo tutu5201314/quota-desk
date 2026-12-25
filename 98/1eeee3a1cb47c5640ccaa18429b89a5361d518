@@ -1,0 +1,32 @@
+.github/workflows/ci.yml
+  h_53db5e6889bdd9 1-12
+.gitignore
+  h_53db5e6889bdd9 1-5
+LICENSE
+  h_53db5e6889bdd9 1-21
+README.md
+  h_53db5e6889bdd9 1-42
+docs/ROADMAP.md
+  h_53db5e6889bdd9 1-19
+pyproject.toml
+  h_53db5e6889bdd9 1-17
+src/quota_desk/__init__.py
+  h_53db5e6889bdd9 1-3
+src/quota_desk/cli.py
+  h_53db5e6889bdd9 1-51
+src/quota_desk/store.py
+  h_53db5e6889bdd9 1-99
+tests/test_store.py
+  h_53db5e6889bdd9 1-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "981eeee3a1cb47c5640ccaa18429b89a5361d518",
+  "prompts": {},
+  "humans": {
+    "h_53db5e6889bdd9": {
+      "author": "王宏图 <wanghongtu@intra.nsfocus.com>"
+    }
+  }
+}
