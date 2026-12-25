@@ -22,7 +22,17 @@ CREATE TABLE IF NOT EXISTS checkins (
     balance_after REAL,
     UNIQUE(provider_slug, day)
 );
+CREATE TABLE IF NOT EXISTS grants (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    provider_slug TEXT NOT NULL REFERENCES providers(slug),
+    amount REAL NOT NULL,
+    granted_at TEXT NOT NULL DEFAULT (date('now')),
+    expires_at TEXT NOT NULL,
+    note TEXT
+);
 """
+
+EXPIRING_SOON_DAYS = 7
 
 
 @dataclass
@@ -34,10 +44,22 @@ class ProviderStatus:
     last_checkin: str | None
 
 
+@dataclass
+class ExpiringGrant:
+    id: int
+    provider_slug: str
+    amount: float
+    expires_at: str
+    note: str | None
+    days_left: int
+
+
 class Store:
     def __init__(self, path: str | Path = "quota-desk.db") -> None:
         self.conn = sqlite3.connect(path)
         self.conn.row_factory = sqlite3.Row
+        # SQLite does not enforce REFERENCES unless enabled per connection.
+        self.conn.execute("PRAGMA foreign_keys = ON")
         self.conn.executescript(SCHEMA)
 
     def add_provider(self, slug: str, name: str, url: str | None = None) -> None:
@@ -56,11 +78,14 @@ class Store:
     ) -> bool:
         """Record today's check-in. Returns False if already recorded."""
         day = day or date.today()
-        cur = self.conn.execute(
-            "INSERT OR IGNORE INTO checkins(provider_slug, day, amount, balance_after)"
-            " VALUES (?, ?, ?, ?)",
-            (slug, day.isoformat(), amount, balance_after),
-        )
+        try:
+            cur = self.conn.execute(
+                "INSERT OR IGNORE INTO checkins(provider_slug, day, amount, balance_after)"
+                " VALUES (?, ?, ?, ?)",
+                (slug, day.isoformat(), amount, balance_after),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise ValueError(f"unknown provider: {slug}") from exc
         self.conn.commit()
         return cur.rowcount > 0
 
@@ -78,6 +103,67 @@ class Store:
             count += 1
             cursor -= timedelta(days=1)
         return count
+
+    def add_grant(
+        self,
+        slug: str,
+        amount: float,
+        expires_at: date,
+        note: str | None = None,
+        granted_at: date | None = None,
+    ) -> int:
+        """Record a time-limited credit grant. Returns the new grant id."""
+        if not (amount > 0):
+            raise ValueError(f"amount must be positive, got {amount}")
+        granted_at = granted_at or date.today()
+        if expires_at < granted_at:
+            raise ValueError(
+                f"expires_at {expires_at.isoformat()} is earlier than"
+                f" granted_at {granted_at.isoformat()}"
+            )
+        try:
+            cur = self.conn.execute(
+                "INSERT INTO grants(provider_slug, amount, granted_at, expires_at, note)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (slug, amount, granted_at.isoformat(), expires_at.isoformat(), note),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise ValueError(f"unknown provider: {slug}") from exc
+        self.conn.commit()
+        return cur.lastrowid
+
+    def _grants_between(
+        self, start: date, end: date, today: date
+    ) -> list[ExpiringGrant]:
+        rows = self.conn.execute(
+            "SELECT id, provider_slug, amount, expires_at, note FROM grants"
+            " WHERE expires_at >= ? AND expires_at <= ?"
+            " ORDER BY expires_at, id",
+            (start.isoformat(), end.isoformat()),
+        ).fetchall()
+        return [
+            ExpiringGrant(
+                id=r["id"],
+                provider_slug=r["provider_slug"],
+                amount=r["amount"],
+                expires_at=r["expires_at"],
+                note=r["note"],
+                days_left=(date.fromisoformat(r["expires_at"]) - today).days,
+            )
+            for r in rows
+        ]
+
+    def expiring_grants(
+        self, days: int = EXPIRING_SOON_DAYS, today: date | None = None
+    ) -> list[ExpiringGrant]:
+        """Grants that expire within the next `days` days (including today)."""
+        today = today or date.today()
+        return self._grants_between(today, today + timedelta(days=days), today)
+
+    def expired_grants(self, today: date | None = None) -> list[ExpiringGrant]:
+        """Grants whose expiry date is before today."""
+        today = today or date.today()
+        return self._grants_between(date.min, today - timedelta(days=1), today)
 
     def status(self) -> list[ProviderStatus]:
         out: list[ProviderStatus] = []
