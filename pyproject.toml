@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "quota-desk"
+version = "0.1.0"
+description = "Local-first AI quota manager: balances, check-ins, streaks, expiring credits"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+
+[project.scripts]
+quota-desk = "quota_desk.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
