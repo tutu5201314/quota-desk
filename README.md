@@ -17,7 +17,7 @@ expires or a streak breaks.
 - [x] Daily check-in log with streak calculation
 - [x] Expiry tracking for time-limited credits
 - [x] Daily summary report (Markdown / terminal)
-- [ ] Web dashboard
+- [x] Web dashboard
 - [ ] Provider health checks (model list, latency, success rate)
 - [x] Import/export (JSON)
 
