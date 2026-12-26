@@ -1,0 +1,23 @@
+tests/test_import_export.py
+  s_3d80bc9adb5504::t_f9db52fee1e084 126-232
+src/quota_desk/store.py
+  s_3d80bc9adb5504::t_af521b103ea5f4 5
+  s_3d80bc9adb5504::t_adfbfa47bf7e86 229-238
+  s_3d80bc9adb5504::t_cd3cabbac1e0ff 275-276,284-298,303,311-317
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "555bea4bf9d00d6dd1f8254ddc9d0c67ccc83beb",
+  "prompts": {},
+  "sessions": {
+    "s_3d80bc9adb5504": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6419be18-6497-4ec3-b7cc-a30e131dd937",
+        "model": "agentrouter-ds/deepseek-v4.1-flash"
+      },
+      "human_author": "王宏图 <wanghongtu0827@gmail.com>"
+    }
+  }
+}
