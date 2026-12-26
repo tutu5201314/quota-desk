@@ -19,7 +19,7 @@ expires or a streak breaks.
 - [x] Daily summary report (Markdown / terminal)
 - [ ] Web dashboard
 - [ ] Provider health checks (model list, latency, success rate)
-- [ ] Import/export (JSON / CSV)
+- [x] Import/export (JSON)
 
 ## Quick start
 

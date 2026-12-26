@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from datetime import date
+from pathlib import Path
 
 from .report import render_report
 from .store import Store
@@ -58,6 +60,12 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("report", help="print a daily Markdown summary")
     p.add_argument("--date", help="report date as YYYY-MM-DD (default: today)")
 
+    sub.add_parser("export", help="export all data as JSON to stdout")
+
+    p = sub.add_parser("import", help="import data from a JSON export")
+    p.add_argument("file")
+    p.add_argument("--force", action="store_true", help="overwrite existing data")
+
     args = parser.parse_args(argv)
     store = Store(args.db)
 
@@ -94,6 +102,24 @@ def main(argv: list[str] | None = None) -> int:
                 )
         elif args.command == "report":
             print(render_report(store, _report_date(args.date)), end="")
+        elif args.command == "export":
+            print(json.dumps(store.export_data(), indent=2, ensure_ascii=False))
+        elif args.command == "import":
+            try:
+                text = Path(args.file).read_text(encoding="utf-8")
+            except FileNotFoundError as exc:
+                raise ValueError(f"file not found: {args.file}") from exc
+            except OSError as exc:
+                raise ValueError(f"cannot read {args.file}: {exc.strerror or exc}") from exc
+            try:
+                data = json.loads(text)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"invalid JSON in {args.file}: {exc}") from exc
+            store.import_data(data, force=args.force)
+            print(
+                f"imported {len(data['providers'])} providers,"
+                f" {len(data['checkins'])} check-ins, {len(data['grants'])} grants"
+            )
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
