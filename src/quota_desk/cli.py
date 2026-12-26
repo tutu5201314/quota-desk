@@ -6,6 +6,7 @@ import argparse
 import sys
 from datetime import date
 
+from .report import render_report
 from .store import Store
 
 
@@ -14,6 +15,15 @@ def _parse_date(value: str) -> date:
         return date.fromisoformat(value)
     except ValueError as exc:
         raise argparse.ArgumentTypeError(f"invalid date {value!r}, expected YYYY-MM-DD") from exc
+
+
+def _report_date(value: str | None) -> date:
+    if value is None:
+        return date.today()
+    try:
+        return date.fromisoformat(value)
+    except ValueError as exc:
+        raise ValueError(f"invalid date {value!r}, expected YYYY-MM-DD") from exc
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -44,6 +54,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--note")
 
     sub.add_parser("status", help="show balances, streaks and expiring grants")
+
+    p = sub.add_parser("report", help="print a daily Markdown summary")
+    p.add_argument("--date", help="report date as YYYY-MM-DD (default: today)")
 
     args = parser.parse_args(argv)
     store = Store(args.db)
@@ -79,6 +92,8 @@ def main(argv: list[str] | None = None) -> int:
                     f"expired: {g.provider_slug:<16} amount={g.amount:.2f} "
                     f"expired={g.expires_at}{note}"
                 )
+        elif args.command == "report":
+            print(render_report(store, _report_date(args.date)), end="")
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

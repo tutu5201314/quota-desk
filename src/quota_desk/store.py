@@ -165,7 +165,16 @@ class Store:
         today = today or date.today()
         return self._grants_between(date.min, today - timedelta(days=1), today)
 
-    def status(self) -> list[ProviderStatus]:
+    def checked_in_on(self, day: date | None = None) -> set[str]:
+        """Provider slugs that have a check-in on `day`."""
+        day = day or date.today()
+        rows = self.conn.execute(
+            "SELECT provider_slug FROM checkins WHERE day = ?", (day.isoformat(),)
+        ).fetchall()
+        return {r["provider_slug"] for r in rows}
+
+    def status(self, today: date | None = None) -> list[ProviderStatus]:
+        today = today or date.today()
         out: list[ProviderStatus] = []
         for p in self.conn.execute("SELECT slug, name FROM providers ORDER BY slug"):
             last = self.conn.execute(
@@ -178,7 +187,7 @@ class Store:
                     slug=p["slug"],
                     name=p["name"],
                     balance=last["balance_after"] if last else None,
-                    streak=self.streak(p["slug"]),
+                    streak=self.streak(p["slug"], today=today),
                     last_checkin=last["day"] if last else None,
                 )
             )
