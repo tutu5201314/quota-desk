@@ -8,6 +8,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
+from .dashboard import serve
 from .report import render_report
 from .store import Store
 
@@ -66,6 +67,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("file")
     p.add_argument("--force", action="store_true", help="overwrite existing data")
 
+    p = sub.add_parser("serve", help="serve the read-only web dashboard locally")
+    p.add_argument("--port", type=int, default=8765, help="port on 127.0.0.1 (default: 8765)")
+
     args = parser.parse_args(argv)
     store = Store(args.db)
 
@@ -120,6 +124,8 @@ def main(argv: list[str] | None = None) -> int:
                 f"imported {len(data['providers'])} providers,"
                 f" {len(data['checkins'])} check-ins, {len(data['grants'])} grants"
             )
+        elif args.command == "serve":
+            serve(store, port=args.port)
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
