@@ -16,7 +16,7 @@ expires or a streak breaks.
 - [x] Provider registry with balance snapshots (SQLite, local only)
 - [x] Daily check-in log with streak calculation
 - [x] Expiry tracking for time-limited credits
-- [ ] Daily summary report (Markdown / terminal)
+- [x] Daily summary report (Markdown / terminal)
 - [ ] Web dashboard
 - [ ] Provider health checks (model list, latency, success rate)
 - [ ] Import/export (JSON / CSV)
