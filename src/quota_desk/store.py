@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import sqlite3
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -225,6 +226,16 @@ class Store:
     def _check_number(value: object, where: str) -> float:
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError(f"invalid export data: {where} must be a number")
+        if not math.isfinite(value):
+            raise ValueError(f"invalid export data: {where} must be a finite number")
+        return value
+
+    @staticmethod
+    def _check_id(value: object, where: str) -> int | None:
+        if value is None:
+            return None
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError(f"invalid export data: {where}.id must be an integer or null")
         return value
 
     def _validate_export_data(
@@ -261,6 +272,8 @@ class Store:
                 self._check_date(p["created_at"], f"{where}.created_at")
             slugs.add(slug)
 
+        seen_checkin_ids: set[int] = set()
+        seen_checkin_days: set[tuple[str, str]] = set()
         for i, c in enumerate(checkins):
             where = f"checkins[{i}]"
             if c.get("provider_slug") not in slugs:
@@ -268,11 +281,26 @@ class Store:
                     f"invalid export data: {where}.provider_slug"
                     f" {c.get('provider_slug')!r} is not in providers"
                 )
-            self._check_date(c.get("day"), f"{where}.day")
+            day = self._check_date(c.get("day"), f"{where}.day")
+            key = (c["provider_slug"], day)
+            if key in seen_checkin_days:
+                raise ValueError(
+                    f"invalid export data: {where}: duplicate check-in for"
+                    f" provider {c['provider_slug']!r} on {day}"
+                )
+            seen_checkin_days.add(key)
+            checkin_id = self._check_id(c.get("id"), where)
+            if checkin_id is not None:
+                if checkin_id in seen_checkin_ids:
+                    raise ValueError(
+                        f"invalid export data: {where}: duplicate check-in id {checkin_id}"
+                    )
+                seen_checkin_ids.add(checkin_id)
             self._check_number(c.get("amount", 0), f"{where}.amount")
             if c.get("balance_after") is not None:
                 self._check_number(c["balance_after"], f"{where}.balance_after")
 
+        seen_grant_ids: set[int] = set()
         for i, g in enumerate(grants):
             where = f"grants[{i}]"
             if g.get("provider_slug") not in slugs:
@@ -280,6 +308,13 @@ class Store:
                     f"invalid export data: {where}.provider_slug"
                     f" {g.get('provider_slug')!r} is not in providers"
                 )
+            grant_id = self._check_id(g.get("id"), where)
+            if grant_id is not None:
+                if grant_id in seen_grant_ids:
+                    raise ValueError(
+                        f"invalid export data: {where}: duplicate grant id {grant_id}"
+                    )
+                seen_grant_ids.add(grant_id)
             amount = self._check_number(g.get("amount"), f"{where}.amount")
             if not (amount > 0):
                 raise ValueError(f"invalid export data: {where}.amount must be positive")

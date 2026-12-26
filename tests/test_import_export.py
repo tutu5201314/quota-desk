@@ -123,3 +123,110 @@ def test_invalid_export_data_does_not_modify_database(tmp_path):
     else:
         raise AssertionError("expected ValueError")
     assert [p["slug"] for p in store.export_data()["providers"]] == ["keepme"]
+
+
+def _payload(**overrides):
+    data = {
+        "version": 1,
+        "providers": [{"slug": "demo", "name": "Demo"}],
+        "checkins": [],
+        "grants": [],
+    }
+    data.update(overrides)
+    return data
+
+
+def test_duplicate_checkin_rejected_during_validation(tmp_path):
+    store = Store(tmp_path / "cli.db")
+    bad = _payload(
+        checkins=[
+            {"id": 1, "provider_slug": "demo", "day": "2026-01-01", "amount": 1},
+            {"id": 2, "provider_slug": "demo", "day": "2026-01-01", "amount": 2},
+        ]
+    )
+    try:
+        store.import_data(bad, force=True)
+    except ValueError as exc:
+        message = str(exc)
+        assert "checkins[1]" in message
+        assert "duplicate check-in" in message
+        assert "demo" in message and "2026-01-01" in message
+    else:
+        raise AssertionError("expected ValueError")
+
+
+def test_duplicate_ids_rejected_during_validation(tmp_path):
+    store = Store(tmp_path / "cli.db")
+
+    bad_checkins = _payload(
+        checkins=[
+            {"id": 7, "provider_slug": "demo", "day": "2026-01-01", "amount": 1},
+            {"id": 7, "provider_slug": "demo", "day": "2026-01-02", "amount": 2},
+        ]
+    )
+    try:
+        store.import_data(bad_checkins, force=True)
+    except ValueError as exc:
+        assert "checkins[1]" in str(exc)
+        assert "duplicate check-in id 7" in str(exc)
+    else:
+        raise AssertionError("expected ValueError")
+
+    bad_grants = _payload(
+        grants=[
+            {
+                "id": 3,
+                "provider_slug": "demo",
+                "amount": 5,
+                "granted_at": "2026-01-01",
+                "expires_at": "2026-01-10",
+            },
+            {
+                "id": 3,
+                "provider_slug": "demo",
+                "amount": 6,
+                "granted_at": "2026-01-01",
+                "expires_at": "2026-01-10",
+            },
+        ]
+    )
+    try:
+        store.import_data(bad_grants, force=True)
+    except ValueError as exc:
+        assert "grants[1]" in str(exc)
+        assert "duplicate grant id 3" in str(exc)
+    else:
+        raise AssertionError("expected ValueError")
+
+
+def test_non_finite_amount_rejected_and_db_unchanged(tmp_path, capsys):
+    db = tmp_path / "cli.db"
+    store = Store(db)
+    store.add_provider("keepme", "Keep Me")
+    before = store.export_data()
+
+    for literal in ("NaN", "Infinity", "-Infinity"):
+        payload = json.dumps(_payload(
+            providers=[
+                {"slug": "keepme", "name": "Keep Me"},
+                {"slug": "demo", "name": "Demo"},
+            ],
+            grants=[
+                {
+                    "provider_slug": "demo",
+                    "amount": 5,
+                    "granted_at": "2026-01-01",
+                    "expires_at": "2026-01-10",
+                }
+            ],
+        ))
+        payload = payload.replace('"amount": 5', f'"amount": {literal}')
+        path = tmp_path / f"nan-{literal}.json"
+        path.write_text(payload, encoding="utf-8")
+
+        code = main(["--db", str(db), "import", str(path), "--force"])
+        captured = capsys.readouterr()
+        assert code == 1
+        assert "grants[0].amount must be a finite number" in captured.err
+        assert "Traceback" not in captured.err
+        assert Store(db).export_data() == before
