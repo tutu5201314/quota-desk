@@ -25,19 +25,27 @@ SITE_NAMES = {
     "agentrouter": "Agent Router",
 }
 
-# Default home pages. Override per site with QUOTA_DESK_URL_<SLUG> (e.g.
-# QUOTA_DESK_URL_APIKEY_CASA=https://...).
+# Default site pages. Override per site with QUOTA_DESK_URL_<SLUG> (e.g.
+# QUOTA_DESK_URL_TOKENFUTURE for the user's personal TokenFuture page).
 DEFAULT_URLS = {
-    "anyrouter": "https://anyrouter.top",
-    "xingchi": "https://xingchi.ai",
-    "apikey-casa": "https://apikey.casa",
-    "tokenfuture": "https://tokenfuture.io",
-    "agentrouter": "https://agentrouter.org",
+    "anyrouter": "https://anyrouter.top/profile",
+    "xingchi": "https://xingchiapi.com/dashboard",
+    "apikey-casa": "https://apikey.casa/redeem",
+    "tokenfuture": "https://tokenfuture.si",
+    "agentrouter": "https://ps.air-outer.com/",
+}
+
+# Button labels to click in order for each site (last click performs check-in).
+CHECKIN_STEPS = {
+    "anyrouter": ("立即签到",),
+    "xingchi": ("签到领 300",),
+    "apikey-casa": ("立即签到",),
+    "tokenfuture": ("公益福利", "每日签到", "签到领额度"),
+    "agentrouter": ("立即签到",),
 }
 
 _LOGIN_URL_MARKERS = ("/login", "/signin", "/sign-in", "/auth", "linux.do")
 _ALREADY_MARKERS = ("已签到", "今日已签到", "already checked in", "already signed in")
-_CHECKIN_BUTTON_TEXTS = ("立即签到", "签到", "每日签到", "Check in", "Check-in")
 
 _NUMBER = r"(\d[\d,]*(?:\.\d+)?)"
 _AMOUNT_RE = re.compile(
@@ -103,17 +111,16 @@ def _is_login_page(page: object) -> bool:
     return any(marker in url for marker in _LOGIN_URL_MARKERS)
 
 
-def _click_checkin(page: object) -> bool:
-    for selector in ("[data-checkin]", "button.checkin", "#checkin"):
-        if page.click(selector):  # type: ignore[attr-defined]
-            return True
-    for label in _CHECKIN_BUTTON_TEXTS:
-        if page.click_text(label):  # type: ignore[attr-defined]
-            return True
-    return False
+def _click_checkin(page: object, label: str, steps: Sequence[str]) -> bool:
+    """Click the site's check-in button(s) in order. False if any step is missing."""
+    for step in steps:
+        if not page.click_text(step):  # type: ignore[attr-defined]
+            raise ParseError(f"{label}: check-in button not found: {step}")
+        page.wait(600)  # type: ignore[attr-defined]
+    return True
 
 
-def _checkin_page(page: object, label: str) -> SiteOutcome:
+def _checkin_page(page: object, label: str, steps: Sequence[str]) -> SiteOutcome:
     page.wait(300)  # type: ignore[attr-defined]
     text = page.text("body") or ""  # type: ignore[attr-defined]
     if _is_login_page(page):
@@ -122,11 +129,7 @@ def _checkin_page(page: object, label: str) -> SiteOutcome:
         )
     if _is_already(text):
         return SiteOutcome("already", None, parse_balance(text))
-    if not _click_checkin(page):
-        text = page.text("body") or ""  # type: ignore[attr-defined]
-        if _is_already(text):
-            return SiteOutcome("already", None, parse_balance(text))
-        raise ParseError(f"{label}: check-in button not found")
+    _click_checkin(page, label, steps)
     page.wait(1000)  # type: ignore[attr-defined]
     if _is_login_page(page):
         raise LoginRequired(
@@ -154,26 +157,28 @@ def checkin_anyrouter(page: object, url: str, *, environ: Mapping[str, str] | No
             " manually with LinuxDO in the browser profile (credentials are never"
             " filled automatically)"
         )
-    return _checkin_page(page, "AnyRouter")
+    return _checkin_page(page, "AnyRouter", CHECKIN_STEPS["anyrouter"])
 
 
-def _manual_login_site(page: object, url: str, label: str) -> SiteOutcome:
+def _manual_login_site(
+    page: object, url: str, slug: str, label: str
+) -> SiteOutcome:
     page.goto(url)  # type: ignore[attr-defined]
     if _is_login_page(page):
         raise LoginRequired(f"{label}: login required; log in manually in the browser profile")
-    return _checkin_page(page, label)
+    return _checkin_page(page, label, CHECKIN_STEPS[slug])
 
 
 def checkin_xingchi(page: object, url: str, *, environ: Mapping[str, str] | None = None) -> SiteOutcome:
-    return _manual_login_site(page, url, "星驰API")
+    return _manual_login_site(page, url, "xingchi", "星驰API")
 
 
 def checkin_apikey_casa(page: object, url: str, *, environ: Mapping[str, str] | None = None) -> SiteOutcome:
-    return _manual_login_site(page, url, "大肥鱼")
+    return _manual_login_site(page, url, "apikey-casa", "大肥鱼")
 
 
 def checkin_tokenfuture(page: object, url: str, *, environ: Mapping[str, str] | None = None) -> SiteOutcome:
-    return _manual_login_site(page, url, "TokenFuture")
+    return _manual_login_site(page, url, "tokenfuture", "TokenFuture")
 
 
 def checkin_agentrouter(
@@ -235,7 +240,7 @@ def checkin_agentrouter(
             "Agent Router: login failed; check the configured email/password"
             " environment variables"
         )
-    return _checkin_page(page, "Agent Router")
+    return _checkin_page(page, "Agent Router", CHECKIN_STEPS["agentrouter"])
 
 
 SITE_FUNCS: dict[str, Callable[..., SiteOutcome]] = {

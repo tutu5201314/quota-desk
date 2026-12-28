@@ -5,13 +5,16 @@ from quota_desk import auto_checkin
 from quota_desk.auto_checkin import (
     AGENTROUTER_EMAIL_ENV,
     AGENTROUTER_PASSWORD_ENV,
+    CHECKIN_STEPS,
     DEFAULT_PROFILE_DIR,
+    DEFAULT_URLS,
     SiteOutcome,
     format_results,
     parse_amount,
     parse_balance,
     run_auto_checkin,
     run_auto_checkin_cli,
+    site_url,
 )
 from quota_desk.cli import main
 from quota_desk.store import Store
@@ -129,7 +132,7 @@ def test_already_checked_in_on_site_still_recorded_then_skipped(tmp_path):
     second = run_auto_checkin(store, lambda slug: page, sites=["xingchi"], day=DAY)
     assert second[0].status == "skipped"
     assert second[0].message == "already recorded today"
-    assert page.visited == ["https://xingchi.ai"]  # not opened twice
+    assert page.visited == ["https://xingchiapi.com/dashboard"]  # not opened twice
 
 
 def test_login_expired_path_anyrouter_never_fills_credentials(tmp_path):
@@ -150,7 +153,7 @@ def test_parse_failure_path(tmp_path):
     store = make_store(tmp_path)
     page = MockPage(
         body="欢迎回来",
-        buttons=("立即签到",),
+        buttons=("签到领 300",),
         on_click=lambda p, _: setattr(p, "body", "签到失败，请稍后再试"),
     )
 
@@ -158,7 +161,7 @@ def test_parse_failure_path(tmp_path):
 
     assert results[0].status == "failed"
     assert "could not parse" in results[0].message
-    assert page.clicked == ["立即签到"]
+    assert page.clicked == ["签到领 300"]
     assert store.checked_in_on(DAY) == set()
 
 
@@ -166,7 +169,7 @@ def test_click_checkin_success_records_amount_and_balance(tmp_path):
     store = make_store(tmp_path)
     page = MockPage(
         body="欢迎回来",
-        buttons=("立即签到",),
+        buttons=("签到领 300",),
         on_click=lambda p, _: setattr(p, "body", "签到成功 获得 300 余额 15,371.55"),
     )
 
@@ -226,7 +229,7 @@ def test_agentrouter_missing_env_reports_var_names_without_blocking_others(tmp_p
     store = make_store(tmp_path)
     ok_page = MockPage(
         body="欢迎回来",
-        buttons=("立即签到",),
+        buttons=("公益福利", "每日签到", "签到领额度"),
         on_click=lambda p, _: setattr(p, "body", "签到成功 获得 5 余额 31"),
     )
     results = run_auto_checkin(
@@ -249,7 +252,7 @@ def test_one_site_failure_does_not_block_others(tmp_path):
         "anyrouter": MockPage(body="登录", goto_url=LOGIN_URL),
         "xingchi": MockPage(
             body="欢迎",
-            buttons=("立即签到",),
+            buttons=("签到领 300",),
             on_click=lambda p, _: setattr(p, "body", "签到成功 获得 300 余额 15071.55"),
         ),
     }
@@ -283,7 +286,7 @@ def test_run_auto_checkin_cli_exit_code_and_output(tmp_path, monkeypatch, capsys
         "anyrouter": MockPage(body="登录", goto_url=LOGIN_URL),
         "tokenfuture": MockPage(
             body="欢迎",
-            buttons=("立即签到",),
+            buttons=("公益福利", "每日签到", "签到领额度"),
             on_click=lambda p, _: setattr(p, "body", "签到成功 获得 5 余额 31"),
         ),
     }
@@ -318,7 +321,7 @@ def test_cli_checkin_auto_wires_profile_dir(tmp_path, monkeypatch, capsys):
         def __enter__(self):
             page = MockPage(
                 body="欢迎",
-                buttons=("立即签到",),
+                buttons=("公益福利", "每日签到", "签到领额度"),
                 on_click=lambda p, _: setattr(p, "body", "签到成功 获得 5 余额 26"),
             )
             return lambda slug: page
@@ -351,3 +354,50 @@ def test_default_profile_dir_and_gitignore():
     gitignore = (Path(__file__).resolve().parents[1] / ".gitignore").read_text(encoding="utf-8")
     assert ".quota-desk/" in gitignore
     assert "browser-profile/" in gitignore
+
+
+def test_default_urls_and_checkin_steps():
+    assert DEFAULT_URLS == {
+        "anyrouter": "https://anyrouter.top/profile",
+        "xingchi": "https://xingchiapi.com/dashboard",
+        "apikey-casa": "https://apikey.casa/redeem",
+        "tokenfuture": "https://tokenfuture.si",
+        "agentrouter": "https://ps.air-outer.com/",
+    }
+    assert CHECKIN_STEPS["anyrouter"] == ("立即签到",)
+    assert CHECKIN_STEPS["xingchi"] == ("签到领 300",)
+    assert CHECKIN_STEPS["apikey-casa"] == ("立即签到",)
+    assert CHECKIN_STEPS["tokenfuture"] == ("公益福利", "每日签到", "签到领额度")
+    assert CHECKIN_STEPS["agentrouter"] == ("立即签到",)
+
+
+def test_tokenfuture_url_override_and_sequential_clicks(tmp_path):
+    store = make_store(tmp_path)
+    page = MockPage(
+        body="欢迎",
+        buttons=("公益福利", "每日签到", "签到领额度"),
+        on_click=lambda p, _: setattr(p, "body", "签到成功 获得 5 余额 31"),
+    )
+    env = {"QUOTA_DESK_URL_TOKENFUTURE": "https://tokenfuture.si/u/private"}
+    assert site_url("tokenfuture", env) == "https://tokenfuture.si/u/private"
+    assert site_url("tokenfuture", {}) == "https://tokenfuture.si"
+
+    results = run_auto_checkin(
+        store, lambda slug: page, sites=["tokenfuture"], day=DAY, environ=env
+    )
+    assert results[0].status == "recorded"
+    assert page.visited == ["https://tokenfuture.si/u/private"]
+    assert page.clicked == ["公益福利", "每日签到", "签到领额度"]
+
+
+def test_xingchi_clicks_specific_label_and_opens_dashboard(tmp_path):
+    store = make_store(tmp_path)
+    page = MockPage(
+        body="欢迎",
+        buttons=("立即签到", "签到领 300"),
+        on_click=lambda p, _: setattr(p, "body", "签到成功 获得 300 余额 15671.55"),
+    )
+    results = run_auto_checkin(store, lambda slug: page, sites=["xingchi"], day=DAY)
+    assert results[0].status == "recorded"
+    assert page.visited == ["https://xingchiapi.com/dashboard"]
+    assert page.clicked == ["签到领 300"]
