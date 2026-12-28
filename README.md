@@ -20,6 +20,7 @@ expires or a streak breaks.
 - [x] Web dashboard
 - [ ] Provider health checks (model list, latency, success rate)
 - [x] Import/export (JSON)
+- [x] Automated daily check-in via local browser (Playwright, optional)
 
 ## Quick start
 
