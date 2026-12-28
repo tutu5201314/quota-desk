@@ -1,0 +1,24 @@
+src/quota_desk/auto_checkin.py
+  s_3d80bc9adb5504::t_641e8b7551e6f9 114-120,123,132
+  s_3d80bc9adb5504::t_4d15b38cb8103d 28-29,31-44
+  s_3d80bc9adb5504::t_7094b90fd1b47a 243
+  s_3d80bc9adb5504::t_c10921c2a424e1 160,163-165,169,173,177,181
+tests/test_auto_checkin.py
+  s_3d80bc9adb5504::t_064632ac87660d 8,10,17,135,156,164,172,232,255,289,324,357-403
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e6fbcd1b046335af3070ecc663491f53075d6d81",
+  "prompts": {},
+  "sessions": {
+    "s_3d80bc9adb5504": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6419be18-6497-4ec3-b7cc-a30e131dd937",
+        "model": "agentrouter-ds/deepseek-v4.1-flash"
+      },
+      "human_author": "王宏图 <wanghongtu0827@gmail.com>"
+    }
+  }
+}
