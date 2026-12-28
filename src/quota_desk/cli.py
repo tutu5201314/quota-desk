@@ -8,6 +8,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
+from .auto_checkin import DEFAULT_PROFILE_DIR, run_auto_checkin_cli
 from .dashboard import serve
 from .report import render_report
 from .store import Store
@@ -70,6 +71,17 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("serve", help="serve the read-only web dashboard locally")
     p.add_argument("--port", type=int, default=8765, help="port on 127.0.0.1 (default: 8765)")
 
+    p = sub.add_parser(
+        "checkin-auto", help="run daily check-ins in a local browser profile"
+    )
+    p.add_argument(
+        "--profile-dir",
+        default=str(DEFAULT_PROFILE_DIR),
+        help=f"persistent browser profile directory (default: {DEFAULT_PROFILE_DIR})",
+    )
+    p.add_argument("--headless", action="store_true", help="run the browser headless")
+    p.add_argument("--sites", help="comma-separated subset of sites to run")
+
     args = parser.parse_args(argv)
     store = Store(args.db)
 
@@ -126,6 +138,18 @@ def main(argv: list[str] | None = None) -> int:
             )
         elif args.command == "serve":
             serve(store, port=args.port)
+        elif args.command == "checkin-auto":
+            sites = (
+                [s.strip() for s in args.sites.split(",") if s.strip()]
+                if args.sites
+                else None
+            )
+            return run_auto_checkin_cli(
+                store,
+                profile_dir=Path(args.profile_dir),
+                headless=args.headless,
+                sites=sites,
+            )
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

@@ -3,3 +3,7 @@ __pycache__/
 .venv/
 *.db
 .env
+.quota-desk/
+browser-profile/
+storage_state*.json
+cookies*.json
