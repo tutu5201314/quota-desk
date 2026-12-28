@@ -1,0 +1,34 @@
+src/quota_desk/auto_checkin.py
+  s_3d80bc9adb5504::t_1f48a618190456 1-152,156-159,161-162,169-171,173-175,177-444
+  s_3d80bc9adb5504::t_a19e8e0b3515c4 160,163-168,172,176
+  s_3d80bc9adb5504::t_e01f75d018e0db 153-155
+pyproject.toml
+  s_3d80bc9adb5504::t_32ca1bc0d35a67 16-18
+tests/test_auto_checkin.py
+  s_3d80bc9adb5504::t_52f7f5cebb9d7e 1-194,197-200,202-353
+  s_3d80bc9adb5504::t_e9a86ccc4bc0e6 195-196,201
+README.md
+  s_3d80bc9adb5504::t_00b53eefa46db3 23
+.gitignore
+  s_3d80bc9adb5504::t_d66b109d99b284 6-9
+src/quota_desk/cli.py
+  s_3d80bc9adb5504::t_512e050fcdbee0 74-84
+  s_3d80bc9adb5504::t_da4f3d2ed45d4a 141-152
+  s_3d80bc9adb5504::t_cd820695f166f0 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7c02848ae2ba2766a753d5220bc477c94ab60ca6",
+  "prompts": {},
+  "sessions": {
+    "s_3d80bc9adb5504": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6419be18-6497-4ec3-b7cc-a30e131dd937",
+        "model": "agentrouter-ds/deepseek-v4.1-flash"
+      },
+      "human_author": "王宏图 <wanghongtu0827@gmail.com>"
+    }
+  }
+}
